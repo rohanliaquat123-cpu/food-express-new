@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "78314575854",
+    "project_id": "foodexpress-27e4f",
+    "storage_bucket": "foodexpress-27e4f.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:78314575854:android:1cbfcb976f7267eb6aa0ff",
+        "android_client_info": {
+          "package_name": "com.appzler.deliverzler"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADHynE3N5HIWSFoE5ufMdx_CyLCpKi4DQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:78314575854:android:87736f07347061b76aa0ff",
+        "android_client_info": {
+          "package_name": "com.example.food_express"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADHynE3N5HIWSFoE5ufMdx_CyLCpKi4DQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:78314575854:android:43c7a75fc0afd5ab6aa0ff",
+        "android_client_info": {
+          "package_name": "com.smartersvision.food_delivery_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADHynE3N5HIWSFoE5ufMdx_CyLCpKi4DQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

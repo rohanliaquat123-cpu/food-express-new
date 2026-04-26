@@ -1,0 +1,29 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "foodexpress-27e4f",
+          "appId": "1:78314575854:android:87736f07347061b76aa0ff",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "foodexpress-27e4f",
+          "configurations": {
+            "android": "1:78314575854:android:87736f07347061b76aa0ff",
+            "ios": "1:78314575854:ios:e7b763b8f2c92d206aa0ff",
+            "macos": "1:78314575854:ios:e7b763b8f2c92d206aa0ff",
+            "web": "1:78314575854:web:77314bb6a75dcd1d6aa0ff",
+            "windows": "1:78314575854:web:0db536bbf4f088dd6aa0ff"
+          }
+        }
+      }
+    }
+  }
+}

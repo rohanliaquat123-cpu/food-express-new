@@ -1,0 +1,127 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─── Helpers ───────────────────────────────────────────────────
+
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // Safe admin check: reads from a lightweight admin_roles collection
+    // that has open read access — avoids circular dependency with users rules.
+    function isAdmin() {
+      return isAuth() &&
+        exists(/databases/$(database)/documents/admin_roles/$(request.auth.uid));
+    }
+
+    // Read caller's own role from users collection (safe — no circular ref)
+    function myRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    // ─── admin_roles Collection ─────────────────────────────────────
+    // Lightweight collection: { isAdmin: true } documents for admin users.
+    // Readable by any authenticated user (required for isAdmin() checks).
+    // Writable only by users whose users/{uid}.role == 'admin'.
+    match /admin_roles/{uid} {
+      allow read: if isAuth();
+      // Allow a user to self-register as admin only if their users doc says role='admin'
+      allow write: if isAuth() &&
+        request.auth.uid == uid &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // ─── Users Collection ──────────────────────────────────────────
+    match /users/{userId} {
+      // Any authenticated user can read their own doc.
+      // Admins can read everyone's doc.
+      allow read: if isAuth() && (request.auth.uid == userId || isAdmin());
+
+      // Users can update their own doc. Admins can update any doc.
+      allow update: if isAuth() && (request.auth.uid == userId || isAdmin());
+
+      // Only the authenticated user can create their own doc (during sign-up).
+      allow create: if isAuth() && request.auth.uid == userId;
+
+      // Admins only for delete (edge case)
+      allow delete: if isAdmin();
+    }
+
+    // ─── Onboarding Applications ───────────────────────────────────
+    match /onboarding_applications/{applicationId} {
+      // Users can read their own applications; admins can read all.
+      allow read: if isAuth() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+
+      // Restaurant/Rider users can submit their own application.
+      allow create: if isAuth() &&
+        request.resource.data.userId == request.auth.uid &&
+        (myRole() == 'restaurant' || myRole() == 'rider');
+
+      // Only admins can approve/reject (update).
+      allow update: if isAdmin();
+
+      // Nobody can delete applications.
+      allow delete: if false;
+    }
+
+    // ─── Restaurants Collection ────────────────────────────────────
+    match /restaurants/{restaurantId} {
+      // Any authenticated user can browse restaurants.
+      allow read: if isAuth();
+
+      // Admins or the restaurant owner can create.
+      allow create: if isAdmin() ||
+        (isAuth() && myRole() == 'restaurant');
+
+      // Admins or the restaurant owner can update/delete.
+      allow update, delete: if isAdmin() ||
+        (isAuth() && myRole() == 'restaurant' &&
+         resource.data.ownerId == request.auth.uid);
+    }
+
+    // ─── Menu Items Collection ─────────────────────────────────────
+    match /menu_items/{itemId} {
+      // Any authenticated user can read menu items.
+      allow read: if isAuth();
+
+      // Admins or restaurant owners can manage menu items.
+      allow create: if isAdmin() ||
+        (isAuth() && myRole() == 'restaurant');
+
+      allow update, delete: if isAdmin() ||
+        (isAuth() && myRole() == 'restaurant');
+    }
+
+    // ─── Orders Collection ─────────────────────────────────────────
+    match /orders/{orderId} {
+      allow read: if isAuth() && (
+        isAdmin() ||
+        resource.data.customerId  == request.auth.uid ||
+        resource.data.riderId     == request.auth.uid ||
+        (myRole() == 'restaurant' && resource.data.restaurantId == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.restaurantId)
+      );
+
+      // Customers create orders.
+      allow create: if isAuth() &&
+        request.resource.data.customerId == request.auth.uid;
+
+      allow update: if isAuth() && (
+        isAdmin() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.riderId    == request.auth.uid ||
+        myRole() == 'restaurant'
+      );
+
+      allow delete: if false;
+    }
+
+    // ─── Default: deny everything else ────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
