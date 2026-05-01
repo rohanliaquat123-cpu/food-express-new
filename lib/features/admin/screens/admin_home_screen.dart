@@ -530,7 +530,7 @@ class _OrderMonitoringTab extends ConsumerWidget {
                   ),
                 ),
                 title: Text(
-                  'Order #${order.id.substring(0, 8)}',
+                  'Order #${order.id.length >= 8 ? order.id.substring(0, 8).toUpperCase() : order.id.toUpperCase()}',
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: Text(

@@ -14,7 +14,9 @@ class RestaurantProfileScreen extends ConsumerWidget {
     final nameCtrl = TextEditingController(text: restaurant.name);
     final descCtrl = TextEditingController(text: restaurant.description);
     final cuisineCtrl = TextEditingController(text: restaurant.cuisineType);
-    final addressCtrl = TextEditingController(text: restaurant.location.address);
+    final addressCtrl = TextEditingController(
+      text: restaurant.location.address,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.scaffold,
@@ -34,8 +36,16 @@ class RestaurantProfileScreen extends ConsumerWidget {
                   CircleAvatar(
                     radius: 60,
                     backgroundColor: AppColors.crimson.withValues(alpha: 0.1),
-                    backgroundImage: restaurant.logoUrl != null ? NetworkImage(restaurant.logoUrl!) : null,
-                    child: restaurant.logoUrl == null ? const Icon(Icons.store, size: 60, color: AppColors.crimson) : null,
+                    backgroundImage: restaurant.logoUrl != null
+                        ? NetworkImage(restaurant.logoUrl!)
+                        : null,
+                    child: restaurant.logoUrl == null
+                        ? const Icon(
+                            Icons.store,
+                            size: 60,
+                            color: AppColors.crimson,
+                          )
+                        : null,
                   ),
                   Positioned(
                     bottom: 0,
@@ -44,7 +54,11 @@ class RestaurantProfileScreen extends ConsumerWidget {
                       backgroundColor: AppColors.crimson,
                       radius: 18,
                       child: IconButton(
-                        icon: const Icon(Icons.camera_alt, size: 18, color: Colors.white),
+                        icon: const Icon(
+                          Icons.camera_alt,
+                          size: 18,
+                          color: Colors.white,
+                        ),
                         onPressed: () {},
                       ),
                     ),
@@ -66,24 +80,37 @@ class RestaurantProfileScreen extends ConsumerWidget {
               height: 50,
               child: ElevatedButton(
                 onPressed: () async {
-                  await ref.read(restaurantServiceProvider).updateRestaurant(restaurant.id, {
-                    'name': nameCtrl.text.trim(),
-                    'cuisineType': cuisineCtrl.text.trim(),
-                    'description': descCtrl.text.trim(),
-                    'location.address': addressCtrl.text.trim(),
-                  });
+                  await ref
+                      .read(restaurantServiceProvider)
+                      .updateRestaurant(restaurant.id, {
+                        'name': nameCtrl.text.trim(),
+                        'cuisineType': cuisineCtrl.text.trim(),
+                        'description': descCtrl.text.trim(),
+                        'location.address': addressCtrl.text.trim(),
+                      });
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Profile updated successfully!')),
+                      const SnackBar(
+                        content: Text('Profile updated successfully!'),
+                      ),
                     );
                     Navigator.pop(context);
                   }
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AppColors.crimson,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-                child: const Text('Save Changes', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+                child: const Text(
+                  'Save Changes',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
           ],
@@ -92,11 +119,21 @@ class RestaurantProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, {int maxLines = 1}) {
+  Widget _buildTextField(
+    String label,
+    TextEditingController controller, {
+    int maxLines = 1,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
+        Text(
+          label,
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: Colors.grey,
+          ),
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: controller,

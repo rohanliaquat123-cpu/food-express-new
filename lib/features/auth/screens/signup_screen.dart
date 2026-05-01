@@ -19,6 +19,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _nameController = TextEditingController();
+  final _allergiesController = TextEditingController();
   UserRole _selectedRole = UserRole.customer;
   bool _isLoading = false;
   bool _obscurePassword = true;
@@ -28,6 +29,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _nameController.dispose();
+    _allergiesController.dispose();
     super.dispose();
   }
 
@@ -36,11 +38,20 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final userModel = await ref.read(authServiceProvider).signUp(
+      final userModel = await ref
+          .read(authServiceProvider)
+          .signUp(
             email: _emailController.text.trim(),
             password: _passwordController.text,
             name: _nameController.text.trim(),
             role: _selectedRole,
+            allergies: _selectedRole == UserRole.customer
+                ? _allergiesController.text
+                      .split(',')
+                      .map((e) => e.trim().toLowerCase())
+                      .where((e) => e.isNotEmpty)
+                      .toList()
+                : [],
           );
 
       if (!mounted) return;
@@ -79,12 +90,17 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.scaffold,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Create Account'),
         backgroundColor: Colors.transparent,
-        foregroundColor: AppColors.textPrimary,
+        foregroundColor: Theme.of(context).colorScheme.onSurface,
         elevation: 0,
+        centerTitle: true,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+          onPressed: () => Navigator.pop(context),
+        ),
       ),
       body: SafeArea(
         child: Center(
@@ -103,15 +119,50 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                 key: _formKey,
                 child: Column(
                   children: [
-                    const SizedBox(height: 20),
+                    // ─── Header ───
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [AppColors.crimson, AppColors.crimsonLight],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.crimson.withOpacity(0.2),
+                            blurRadius: 15,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16.0),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                     Text(
                       'Join Food Express',
-                      style: AppTextStyles.headingLarge,
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Theme.of(context).colorScheme.onSurface,
+                          ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'The best food at your doorstep',
-                      style: AppTextStyles.bodySmall,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withOpacity(0.7),
+                      ),
                     ),
                     const SizedBox(height: 40),
 
@@ -121,6 +172,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       decoration: const InputDecoration(
                         labelText: 'Full Name',
                         prefixIcon: Icon(Icons.person_outline),
+                        hintText: 'Enter your full name',
                       ),
                       validator: (v) => v == null || v.trim().isEmpty
                           ? 'Name is required'
@@ -160,11 +212,13 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 : Icons.visibility_off_outlined,
                           ),
                           onPressed: () => setState(
-                              () => _obscurePassword = !_obscurePassword),
+                            () => _obscurePassword = !_obscurePassword,
+                          ),
                         ),
                       ),
                       validator: (v) {
-                        if (v == null || v.isEmpty) return 'Password is required';
+                        if (v == null || v.isEmpty)
+                          return 'Password is required';
                         if (v.length < 6) return 'At least 6 characters';
                         return null;
                       },
@@ -181,15 +235,30 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                       items: [
                         DropdownMenuItem(
                           value: UserRole.customer,
-                          child: Text('Order Food (Customer)'),
+                          child: Text(
+                            'Order Food (Customer)',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
                         ),
                         DropdownMenuItem(
                           value: UserRole.restaurant,
-                          child: Text('Sell Food (Restaurant)'),
+                          child: Text(
+                            'Sell Food (Restaurant)',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
                         ),
                         DropdownMenuItem(
                           value: UserRole.rider,
-                          child: Text('Deliver Food (Rider)'),
+                          child: Text(
+                            'Deliver Food (Rider)',
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.onSurface,
+                            ),
+                          ),
                         ),
                       ],
                       onChanged: (val) {
@@ -198,6 +267,20 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     ),
                     const SizedBox(height: 16),
 
+                    // Allergies Field (Only for Customer)
+                    if (_selectedRole == UserRole.customer) ...[
+                      TextFormField(
+                        controller: _allergiesController,
+                        decoration: const InputDecoration(
+                          labelText: 'Allergies (Optional)',
+                          prefixIcon: Icon(Icons.no_food_outlined),
+                          hintText: 'e.g. nuts, dairy, gluten',
+                          helperText: 'Separate multiple allergies with commas',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+
                     if (_selectedRole != UserRole.customer)
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -205,12 +288,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                           color: AppColors.crimson.withOpacity(0.05),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                              color: AppColors.crimson.withOpacity(0.2)),
+                            color: AppColors.crimson.withOpacity(0.2),
+                          ),
                         ),
                         child: Row(
                           children: [
-                            const Icon(Icons.info_outline,
-                                color: AppColors.crimson, size: 20),
+                            const Icon(
+                              Icons.info_outline,
+                              color: AppColors.crimson,
+                              size: 20,
+                            ),
                             const SizedBox(width: 12),
                             Expanded(
                               child: Text(
@@ -218,7 +305,9 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                     ? 'You\'ll need to complete restaurant onboarding after sign up.'
                                     : 'You\'ll need to complete rider verification after sign up.',
                                 style: AppTextStyles.bodySmall.copyWith(
-                                  color: AppColors.textPrimary,
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurface,
                                   fontSize: 11,
                                 ),
                               ),
@@ -231,14 +320,29 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     // Signup Button
                     SizedBox(
                       width: double.infinity,
-                      height: 54,
+                      height: 56,
                       child: _isLoading
                           ? const Center(
                               child: CircularProgressIndicator(
-                                  color: AppColors.crimson))
+                                color: AppColors.crimson,
+                              ),
+                            )
                           : ElevatedButton(
                               onPressed: _signup,
-                              child: const Text('Create Account'),
+                              style: ElevatedButton.styleFrom(
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                elevation: 4,
+                                shadowColor: AppColors.crimson.withOpacity(0.3),
+                              ),
+                              child: const Text(
+                                'Create Account',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
                             ),
                     ),
                     const SizedBox(height: 24),
@@ -247,15 +351,16 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text("Already have an account?",
-                            style: AppTextStyles.bodySmall),
+                        Text(
+                          "Already have an account?",
+                          style: AppTextStyles.bodySmall,
+                        ),
                         TextButton(
                           onPressed: () => Navigator.pop(context),
                           child: Text(
                             'Login',
-                            style: AppTextStyles.bodySmall.copyWith(
+                            style: AppTextStyles.labelBold.copyWith(
                               color: AppColors.crimson,
-                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

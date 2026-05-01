@@ -117,7 +117,7 @@ class _OrderCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Order #${order.id.substring(order.id.length - 5).toUpperCase()}',
+                      'Order #${order.id.length >= 5 ? order.id.substring(order.id.length - 5).toUpperCase() : order.id.toUpperCase()}',
                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                     ),
                     Text(

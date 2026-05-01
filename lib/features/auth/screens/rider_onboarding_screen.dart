@@ -3,15 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/onboarding_service.dart';
-import '../../../models/user_model.dart';
-import '../../../core/app_theme.dart';
 import 'pending_approval_screen.dart';
 
 class RiderOnboardingScreen extends ConsumerStatefulWidget {
   const RiderOnboardingScreen({super.key});
 
   @override
-  ConsumerState<RiderOnboardingScreen> createState() => _RiderOnboardingScreenState();
+  ConsumerState<RiderOnboardingScreen> createState() =>
+      _RiderOnboardingScreenState();
 }
 
 class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
@@ -41,7 +40,9 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
       final user = authService.currentUser!;
       final userData = await authService.getUserData(user.uid);
 
-      await ref.read(onboardingServiceProvider).submitRiderApplication(
+      await ref
+          .read(onboardingServiceProvider)
+          .submitRiderApplication(
             userId: user.uid,
             userEmail: user.email ?? '',
             userName: userData?.name ?? '',
@@ -51,7 +52,7 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
             vehicleRegistrationNumber: _vehicleRegController.text.trim(),
             vehicleColor: _vehicleColorController.text.trim(),
           );
-      
+
       if (mounted) {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const PendingApprovalScreen()),
@@ -59,9 +60,9 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -72,7 +73,10 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Rider Registration', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        title: Text(
+          'Rider Registration',
+          style: GoogleFonts.outfit(fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.blueAccent,
         foregroundColor: Colors.white,
         actions: [
@@ -91,7 +95,11 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
             children: [
               Text(
                 'Complete your KYC',
-                style: GoogleFonts.outfit(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.blueAccent),
+                style: GoogleFonts.outfit(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.blueAccent,
+                ),
               ),
               const SizedBox(height: 8),
               Text(
@@ -99,16 +107,28 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                 style: TextStyle(color: Colors.grey[600]),
               ),
               const SizedBox(height: 32),
-              _buildTextField(_cnicController, 'CNIC Number', Icons.badge, 'e.g. 42101-1234567-1'),
+              _buildTextField(
+                _cnicController,
+                'CNIC Number',
+                Icons.badge,
+                'e.g. 42101-1234567-1',
+              ),
               const SizedBox(height: 16),
-              _buildTextField(_licenseController, 'Driving License Number', Icons.card_membership, 'e.g. ABC12345'),
+              _buildTextField(
+                _licenseController,
+                'Driving License Number',
+                Icons.card_membership,
+                'e.g. ABC12345',
+              ),
               const SizedBox(height: 16),
               DropdownButtonFormField<String>(
                 initialValue: _vehicleType,
                 decoration: InputDecoration(
                   labelText: 'Vehicle Type',
                   prefixIcon: const Icon(Icons.directions_bike),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
                 items: ['Bike', 'Car', 'Cycle'].map((type) {
                   return DropdownMenuItem(value: type, child: Text(type));
@@ -116,9 +136,19 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                 onChanged: (val) => setState(() => _vehicleType = val!),
               ),
               const SizedBox(height: 16),
-              _buildTextField(_vehicleRegController, 'Vehicle Registration Number', Icons.numbers, 'e.g. KHI-1234'),
+              _buildTextField(
+                _vehicleRegController,
+                'Vehicle Registration Number',
+                Icons.numbers,
+                'e.g. KHI-1234',
+              ),
               const SizedBox(height: 16),
-              _buildTextField(_vehicleColorController, 'Vehicle Color', Icons.color_lens, 'e.g. Red'),
+              _buildTextField(
+                _vehicleColorController,
+                'Vehicle Color',
+                Icons.color_lens,
+                'e.g. Red',
+              ),
               const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
@@ -128,11 +158,19 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.blueAccent,
                     foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                   child: _isLoading
                       ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Submit Application', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      : const Text(
+                          'Submit Application',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -142,7 +180,12 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String label, IconData icon, String hint) {
+  Widget _buildTextField(
+    TextEditingController controller,
+    String label,
+    IconData icon,
+    String hint,
+  ) {
     return TextFormField(
       controller: controller,
       decoration: InputDecoration(
@@ -151,7 +194,8 @@ class _RiderOnboardingScreenState extends ConsumerState<RiderOnboardingScreen> {
         prefixIcon: Icon(icon),
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      validator: (val) => val == null || val.isEmpty ? 'This field is required' : null,
+      validator: (val) =>
+          val == null || val.isEmpty ? 'This field is required' : null,
     );
   }
 }

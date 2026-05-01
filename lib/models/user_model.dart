@@ -1,4 +1,5 @@
 import 'delivery_location_model.dart';
+import 'address_model.dart';
 
 enum UserRole { customer, restaurant, rider, admin }
 
@@ -11,7 +12,7 @@ class UserModel {
   final String name;
   final UserRole role;
   final List<String> allergyInfo;
-  final List<DeliveryLocation> addresses;
+  final List<AddressModel> addresses;
   final OnboardingUserStatus onboardingStatus;
   final bool isOnline;
   final double? currentLatitude;
@@ -49,7 +50,7 @@ class UserModel {
       ),
       allergyInfo: List<String>.from(map['allergyInfo'] ?? []),
       addresses: (map['addresses'] as List<dynamic>?)
-              ?.map((addr) => DeliveryLocation.fromMap(addr as Map<String, dynamic>))
+              ?.map((addr) => AddressModel.fromMap(addr as Map<String, dynamic>))
               .toList() ??
           [],
       onboardingStatus: OnboardingUserStatus.values.firstWhere(

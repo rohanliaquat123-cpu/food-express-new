@@ -75,6 +75,7 @@ class AuthService {
     required String password,
     required String name,
     required UserRole role,
+    List<String> allergies = const [],
   }) async {
     try {
       final userCredential = await _auth.createUserWithEmailAndPassword(
@@ -92,6 +93,7 @@ class AuthService {
         email: email,
         name: name,
         role: role,
+        allergyInfo: allergies,
         createdAt: DateTime.now(),
       );
 
@@ -126,6 +128,16 @@ class AuthService {
       await _auth.sendPasswordResetEmail(email: email);
     } catch (e) {
       throw Exception('Password reset failed: $e');
+    }
+  }
+
+  Future<void> updateUserAllergies(String uid, List<String> allergies) async {
+    try {
+      await _firestore.collection('users').doc(uid).update({
+        'allergyInfo': allergies,
+      });
+    } catch (e) {
+      throw Exception('Failed to update allergies: $e');
     }
   }
 }

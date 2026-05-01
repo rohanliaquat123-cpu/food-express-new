@@ -10,7 +10,13 @@ import 'cart_screen.dart';
 
 class RestaurantDetailScreen extends ConsumerStatefulWidget {
   final Restaurant restaurant;
-  const RestaurantDetailScreen({super.key, required this.restaurant});
+  final String? scrollToItemId;
+
+  const RestaurantDetailScreen({
+    super.key,
+    required this.restaurant,
+    this.scrollToItemId,
+  });
 
   @override
   ConsumerState<RestaurantDetailScreen> createState() =>
@@ -19,13 +25,13 @@ class RestaurantDetailScreen extends ConsumerStatefulWidget {
 
 class _RestaurantDetailScreenState
     extends ConsumerState<RestaurantDetailScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+    with TickerProviderStateMixin {
+  TabController? _tabController;
   List<String> _categories = [];
 
   @override
   void dispose() {
-    _tabController.dispose();
+    _tabController?.dispose();
     super.dispose();
   }
 
@@ -39,11 +45,27 @@ class _RestaurantDetailScreenState
       data: (items) {
         // Build category list from menu
         final cats = items.map((i) => i.category).toSet().toList()..sort();
-        if (cats.length != _categories.length) {
+        if (_tabController == null || cats.length != _categories.length) {
           _categories = cats;
+
+          // Dispose old controller if it exists
+          _tabController?.dispose();
+
+          // Find index of category containing the item to scroll to
+          int initialIndex = 0;
+          if (widget.scrollToItemId != null) {
+            final targetItem = items.firstWhere(
+              (i) => i.id == widget.scrollToItemId,
+              orElse: () => items.first,
+            );
+            initialIndex = _categories.indexOf(targetItem.category);
+            if (initialIndex == -1) initialIndex = 0;
+          }
+
           _tabController = TabController(
             length: _categories.length,
             vsync: this,
+            initialIndex: initialIndex,
           );
         }
         return _buildScaffold(items, cartState);
@@ -235,7 +257,7 @@ class _RestaurantDetailScreenState
                 pinned: true,
                 delegate: _StickyTabBarDelegate(
                   TabBar(
-                    controller: _tabController,
+                    controller: _tabController!,
                     isScrollable: true,
                     labelColor: AppColors.crimson,
                     unselectedLabelColor: AppColors.textMuted,
@@ -261,7 +283,7 @@ class _RestaurantDetailScreenState
         body: _categories.isEmpty
             ? _emptyMenu()
             : TabBarView(
-                controller: _tabController,
+                controller: _tabController!,
                 children: _categories.map((cat) {
                   final catItems =
                       allItems.where((i) => i.category == cat).toList();

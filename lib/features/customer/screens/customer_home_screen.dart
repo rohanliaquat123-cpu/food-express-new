@@ -6,18 +6,26 @@ import '../../../core/app_theme.dart';
 import '../../../models/restaurant_model.dart';
 import '../../../services/auth_service.dart';
 import '../../../services/restaurant_service.dart';
+import '../../../services/order_service.dart';
 import '../providers/cart_provider.dart';
+import '../../../models/order_model.dart';
 import 'restaurant_list_screen.dart';
 import 'restaurant_detail_screen.dart';
 import 'cart_screen.dart';
 import 'voice_ordering_screen.dart';
+import '../../profile/screens/allergy_info_screen.dart';
 import '../../../services/recommendation_service.dart';
-import '../../../services/auth_service.dart';
 import '../../../models/menu_item_model.dart';
+import '../../../models/recommendation_model.dart';
 import '../../../core/widgets/loading_state.dart';
 import '../../../core/widgets/error_state.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../utils/responsive_util.dart';
+import 'notifications_screen.dart';
+import '../../../services/notification_service.dart';
+import '../../../models/notification_model.dart';
+import 'my_addresses_screen.dart';
+import 'order_history_screen.dart';
 
 import '../../auth/screens/login_screen.dart';
 
@@ -31,6 +39,15 @@ class CustomerHomeScreen extends ConsumerStatefulWidget {
 class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
   int _selectedIndex = 0;
   final _searchController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Initialize notification service
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(notificationServiceProvider).initialize();
+    });
+  }
 
   @override
   void dispose() {
@@ -95,9 +112,18 @@ class _CustomerHomeScreenState extends ConsumerState<CustomerHomeScreen> {
             activeIcon: const Icon(Icons.shopping_cart),
             label: 'Cart',
           ),
-          const BottomNavigationBarItem(
-            icon: Icon(Icons.person_outlined),
-            activeIcon: Icon(Icons.person),
+          BottomNavigationBarItem(
+            icon: ref.watch(unreadNotificationsCountProvider).when(
+                  data: (count) => Badge(
+                    isLabelVisible: count > 0,
+                    label: Text('$count'),
+                    backgroundColor: AppColors.crimson,
+                    child: const Icon(Icons.person_outlined),
+                  ),
+                  loading: () => const Icon(Icons.person_outlined),
+                  error: (_, __) => const Icon(Icons.person_outlined),
+                ),
+            activeIcon: const Icon(Icons.person),
             label: 'Profile',
           ),
         ],
@@ -137,8 +163,16 @@ class _HomeTab extends ConsumerWidget {
         // ─── AI Banner ───
         SliverToBoxAdapter(child: _buildAIBanner(context)),
 
-        // ─── Track Order Banner (Demo) ───
-        SliverToBoxAdapter(child: _buildTrackOrderBanner(context)),
+        // ─── Track Order Banner (Real-time) ───
+        SliverToBoxAdapter(
+          child: ref.watch(latestActiveOrderProvider).when(
+                data: (order) => order != null
+                    ? _buildTrackOrderBanner(context, order)
+                    : const SizedBox.shrink(),
+                loading: () => const SizedBox.shrink(),
+                error: (_, __) => const SizedBox.shrink(),
+              ),
+        ),
 
         // ─── Recommended for You ───
         SliverToBoxAdapter(child: _buildRecommendations(context, ref)),
@@ -218,112 +252,210 @@ class _HomeTab extends ConsumerWidget {
   }
 
   Widget _buildRecommendations(BuildContext context, WidgetRef ref) {
-    final user = ref.watch(userStreamProvider).value;
-    if (user == null) return const SizedBox.shrink();
+    final recommendationsAsync = ref.watch(personalizedRecommendationsProvider);
 
+    return recommendationsAsync.when(
+      data: (recommendations) {
+        if (recommendations.isEmpty) return const SizedBox.shrink();
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.auto_awesome,
+                    color: AppColors.crimson,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Personalized for You',
+                    style: AppTextStyles.headingMedium,
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 220,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: recommendations.length,
+                itemBuilder: (context, index) {
+                  final rec = recommendations[index];
+                  final item = rec.item;
+
+                  return GestureDetector(
+                    onTap: () async {
+                      // Navigate to restaurant detail and scroll to item
+                      final restaurant = await ref
+                          .read(restaurantServiceProvider)
+                          .getRestaurant(item.restaurantId);
+                      if (restaurant != null && context.mounted) {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => RestaurantDetailScreen(
+                              restaurant: restaurant,
+                              scrollToItemId: item.id,
+                            ),
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
+                      width: 160,
+                      margin: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.06),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Stack(
+                              children: [
+                                Container(
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.blush,
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(20),
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      _getEmoji(item.category),
+                                      style: const TextStyle(fontSize: 44),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  top: 8,
+                                  right: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.white,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      item.isVeg
+                                          ? Icons.eco
+                                          : Icons.kebab_dining,
+                                      size: 14,
+                                      color: item.isVeg
+                                          ? Colors.green
+                                          : Colors.red,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  style: AppTextStyles.labelBold.copyWith(
+                                    fontSize: 14,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  rec.reason,
+                                  style: AppTextStyles.bodySmall.copyWith(
+                                    color: AppColors.crimson,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      'Rs. ${item.price.toInt()}',
+                                      style: AppTextStyles.labelBold.copyWith(
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const Icon(
+                                      Icons.add_circle,
+                                      color: AppColors.crimson,
+                                      size: 20,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
+      },
+      loading: () => _buildRecommendationSkeleton(),
+      error: (e, s) => const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildRecommendationSkeleton() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-          child: Text(
-            'Recommended for You',
-            style: AppTextStyles.headingMedium,
+          child: Container(
+            width: 150,
+            height: 20,
+            decoration: BoxDecoration(
+              color: Colors.grey[200],
+              borderRadius: BorderRadius.circular(4),
+            ),
           ),
         ),
         SizedBox(
-          height: 180,
-          child: FutureBuilder<List<MenuItem>>(
-            future: ref
-                .read(recommendationServiceProvider)
-                .getRecommendations(user.id),
-            builder: (context, snapshot) {
-              if (!snapshot.hasData) {
-                return ListView.builder(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: 3,
-                  itemBuilder: (_, _) => Container(
-                    width: 140,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                );
-              }
-
-              final items = snapshot.data!;
-              return ListView.builder(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  return Container(
-                    width: 140,
-                    margin: const EdgeInsets.symmetric(horizontal: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
-                          blurRadius: 10,
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: AppColors.blush,
-                              borderRadius: const BorderRadius.vertical(
-                                top: Radius.circular(16),
-                              ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                _getEmoji(item.category),
-                                style: const TextStyle(fontSize: 40),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.all(8.0),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                item.name,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 12,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              Text(
-                                'Rs. ${item.price.toInt()}',
-                                style: const TextStyle(
-                                  color: AppColors.crimson,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              );
-            },
+          height: 200,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            itemCount: 3,
+            itemBuilder: (_, __) => Container(
+              width: 160,
+              margin: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(20),
+              ),
+            ),
           ),
         ),
       ],
@@ -360,6 +492,22 @@ class _HomeTab extends ConsumerWidget {
       ),
       child: Row(
         children: [
+          Container(
+            width: 48,
+            height: 48,
+            margin: const EdgeInsets.only(right: 12),
+            decoration: BoxDecoration(
+              color: AppColors.white.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(8.0),
+              child: Image.asset(
+                'assets/images/logo.png',
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,18 +531,50 @@ class _HomeTab extends ConsumerWidget {
             ),
           ),
           GestureDetector(
-            onTap: () => ref.read(authServiceProvider).signOut(),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: AppColors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.notifications_outlined,
-                color: AppColors.white,
-              ),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+            ),
+            child: Stack(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: AppColors.white.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.notifications_outlined,
+                    color: AppColors.white,
+                  ),
+                ),
+                ref.watch(unreadNotificationsCountProvider).when(
+                      data: (count) => count > 0
+                          ? Positioned(
+                              right: 10,
+                              top: 10,
+                              child: Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: const BoxDecoration(
+                                  color: AppColors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Container(
+                                  width: 6,
+                                  height: 6,
+                                  decoration: const BoxDecoration(
+                                    color: AppColors.crimson,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                      loading: () => const SizedBox.shrink(),
+                      error: (_, __) => const SizedBox.shrink(),
+                    ),
+              ],
             ),
           ),
         ],
@@ -594,12 +774,12 @@ class _HomeTab extends ConsumerWidget {
     );
   }
 
-  Widget _buildTrackOrderBanner(BuildContext context) {
+  Widget _buildTrackOrderBanner(BuildContext context, OrderModel order) {
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => const OrderTrackingScreen(orderId: 'demo_order_id'),
+          builder: (_) => OrderTrackingScreen(orderId: order.id),
         ),
       ),
       child: Container(
@@ -636,11 +816,13 @@ class _HomeTab extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Your order is on the way!',
+                    order.status == OrderStatus.outForDelivery
+                        ? 'Rider is arriving!'
+                        : 'Your order is being ${order.status.name}...',
                     style: AppTextStyles.labelBold.copyWith(fontSize: 14),
                   ),
                   Text(
-                    'Track your rider in real-time',
+                    'Tap to track your rider in real-time',
                     style: AppTextStyles.bodySmall.copyWith(
                       color: AppColors.textMuted,
                     ),
@@ -962,9 +1144,30 @@ class _ProfileTab extends ConsumerWidget {
                 style: AppTextStyles.bodySmall,
               ),
               const SizedBox(height: 32),
-              _profileTile(Icons.shopping_bag_outlined, 'My Orders', () {}),
-              _profileTile(Icons.location_on_outlined, 'My Addresses', () {}),
-              _profileTile(Icons.no_food_outlined, 'Allergy Info', () {}),
+              _profileTile(Icons.shopping_bag_outlined, 'My Orders', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+                );
+              }),
+              _profileTile(Icons.notifications_active_outlined, 'Notifications', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+                );
+              }),
+              _profileTile(Icons.location_on_outlined, 'My Addresses', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyAddressesScreen()),
+                );
+              }),
+              _profileTile(Icons.no_food_outlined, 'Allergy Info', () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AllergyInfoScreen()),
+                );
+              }),
               _profileTile(Icons.payment_outlined, 'Payment Methods', () {}),
               _profileTile(Icons.settings_outlined, 'Settings', () {}),
               const SizedBox(height: 16),

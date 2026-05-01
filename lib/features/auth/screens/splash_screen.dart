@@ -20,19 +20,38 @@ import '../../admin/screens/admin_home_screen.dart';
 ///   • As soon as the stream emits (user or null), navigate immediately.
 ///   • The stream always emits: either the restored user (persisted session)
 ///     or null (not logged in). We never get stuck.
-class SplashScreen extends ConsumerWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends ConsumerState<SplashScreen> {
+  bool _hasNavigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Fallback Timer: if auth state doesn't resolve in 4 seconds, go to LoginScreen.
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted && !_hasNavigated) {
+        _navigate(context, const LoginScreen());
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     // Watch the auth stream — triggers a rebuild when data arrives.
     final authAsync = ref.watch(authStateProvider);
 
     // As soon as we have a definite value (data or error), navigate.
-    // Using addPostFrameCallback avoids "setState during build" warnings.
     authAsync.whenData((firebaseUser) {
+      if (_hasNavigated) return;
+
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        if (!context.mounted) return;
+        if (!context.mounted || _hasNavigated) return;
 
         if (firebaseUser == null) {
           // Not logged in → Login screen
@@ -44,7 +63,7 @@ class SplashScreen extends ConsumerWidget {
         try {
           final authService = ref.read(authServiceProvider);
           final userModel = await authService.getUserData(firebaseUser.uid);
-          if (!context.mounted) return;
+          if (!context.mounted || _hasNavigated) return;
 
           _navigate(
             context,
@@ -53,7 +72,9 @@ class SplashScreen extends ConsumerWidget {
                 : _screenForUser(userModel),
           );
         } catch (_) {
-          if (context.mounted) _navigate(context, const LoginScreen());
+          if (context.mounted && !_hasNavigated) {
+            _navigate(context, const LoginScreen());
+          }
         }
       });
     });
@@ -61,7 +82,9 @@ class SplashScreen extends ConsumerWidget {
     // Handle error state (very rare — e.g. Firebase not initialized)
     if (authAsync.hasError) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) _navigate(context, const LoginScreen());
+        if (context.mounted && !_hasNavigated) {
+          _navigate(context, const LoginScreen());
+        }
       });
     }
 
@@ -80,10 +103,12 @@ class SplashScreen extends ConsumerWidget {
                 color: AppColors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(30),
               ),
-              child: const Icon(
-                Icons.fastfood,
-                size: 68,
-                color: AppColors.white,
+              child: Padding(
+                padding: const EdgeInsets.all(20.0),
+                child: Image.asset(
+                  'assets/images/logo.png',
+                  fit: BoxFit.contain,
+                ),
               ),
             ),
             const SizedBox(height: 28),
@@ -124,6 +149,8 @@ class SplashScreen extends ConsumerWidget {
 
   /// Navigate and clear the entire back stack so the user can't go back to splash.
   void _navigate(BuildContext context, Widget screen) {
+    if (_hasNavigated) return;
+    _hasNavigated = true;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => screen),
       (route) => false,

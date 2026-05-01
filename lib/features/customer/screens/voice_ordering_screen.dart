@@ -18,13 +18,15 @@ class VoiceOrderingScreen extends ConsumerStatefulWidget {
   const VoiceOrderingScreen({super.key});
 
   @override
-  ConsumerState<VoiceOrderingScreen> createState() => _VoiceOrderingScreenState();
+  ConsumerState<VoiceOrderingScreen> createState() =>
+      _VoiceOrderingScreenState();
 }
 
-class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with SingleTickerProviderStateMixin {
+class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen>
+    with SingleTickerProviderStateMixin {
   late stt.SpeechToText _speech;
   late AnimationController _waveController;
-  
+
   bool _isListening = false;
   String _text = 'Press the button and start speaking...';
   ParsedOrder? _parsedOrder;
@@ -60,14 +62,16 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
       bool available = await _speech.initialize(
         onStatus: (val) {
           if (val == 'done' || val == 'notListening') {
-             if (mounted && _isListening) setState(() => _isListening = false);
+            if (mounted && _isListening) setState(() => _isListening = false);
           }
         },
         onError: (val) {
           if (mounted) {
             setState(() => _isListening = false);
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Speech Recognition Error: ${val.errorMsg}')),
+              SnackBar(
+                content: Text('Speech Recognition Error: ${val.errorMsg}'),
+              ),
             );
           }
         },
@@ -95,7 +99,10 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
   }
 
   Future<void> _parseVoiceInput() async {
-    if (_text.isEmpty || _text == 'Press the button and start speaking...' || _text == 'Listening...') return;
+    if (_text.isEmpty ||
+        _text == 'Press the button and start speaking...' ||
+        _text == 'Listening...')
+      return;
 
     setState(() {
       _isParsing = true;
@@ -105,26 +112,35 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
       final restaurants = ref.read(restaurantsStreamProvider).value ?? [];
       final restaurantNames = restaurants.map((r) => r.name).toList();
 
-      final result = await ref.read(aiServiceProvider).parseOrder(_text, restaurantNames);
+      final result = await ref
+          .read(aiServiceProvider)
+          .parseOrder(_text, restaurantNames);
 
       if (result != null) {
         _restaurantController.text = result.restaurantName ?? '';
         _instructionsController.text = result.specialInstructions ?? '';
         _allergiesController.text = result.allergies ?? '';
         _timeController.text = result.deliveryTime ?? '';
-        
+
         // Match items
         if (result.restaurantName != null) {
-          await _matchItemsAndCalculateTotal(result.restaurantName!, result.items);
+          await _matchItemsAndCalculateTotal(
+            result.restaurantName!,
+            result.items,
+          );
         } else {
           // If no restaurant found, we can't match menu items yet
-          _matchedOrderItems = result.items.map((pi) => OrderItem(
-            menuItemId: 'unknown',
-            name: pi.itemName,
-            quantity: pi.quantity,
-            price: 0,
-            specialInstructions: pi.specialInstructions,
-          )).toList();
+          _matchedOrderItems = result.items
+              .map(
+                (pi) => OrderItem(
+                  menuItemId: 'unknown',
+                  name: pi.itemName,
+                  quantity: pi.quantity,
+                  price: 0,
+                  specialInstructions: pi.specialInstructions,
+                ),
+              )
+              .toList();
           _totalAmount = 0;
         }
       }
@@ -135,9 +151,9 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error parsing input: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Error parsing input: $e')));
         setState(() => _isParsing = false);
       }
     }
@@ -146,14 +162,20 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
   double _totalAmount = 0;
   List<OrderItem> _matchedOrderItems = [];
 
-  Future<void> _matchItemsAndCalculateTotal(String restaurantName, List<ParsedOrderItem> parsedItems) async {
+  Future<void> _matchItemsAndCalculateTotal(
+    String restaurantName,
+    List<ParsedOrderItem> parsedItems,
+  ) async {
     final restaurants = ref.read(restaurantsStreamProvider).value ?? [];
-    
+
     // Find best match for restaurant
     final matchedRestaurant = restaurants.firstWhere(
-      (r) => r.name.toLowerCase().contains(restaurantName.toLowerCase()) || 
-             restaurantName.toLowerCase().contains(r.name.toLowerCase()),
-      orElse: () => restaurants.isNotEmpty ? restaurants.first : throw 'No restaurants available',
+      (r) =>
+          r.name.toLowerCase().contains(restaurantName.toLowerCase()) ||
+          restaurantName.toLowerCase().contains(r.name.toLowerCase()),
+      orElse: () => restaurants.isNotEmpty
+          ? restaurants.first
+          : throw 'No restaurants available',
     );
 
     // Fetch menu
@@ -161,7 +183,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
         .collection('menu_items')
         .where('restaurantId', isEqualTo: matchedRestaurant.id)
         .get();
-    
+
     final actualMenuItems = menuSnapshot.docs
         .map((doc) => MenuItem.fromMap(doc.data(), doc.id))
         .toList();
@@ -172,28 +194,38 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
     for (var parsedItem in parsedItems) {
       // Find best match by name
       final MenuItem? match = actualMenuItems
-          .where((m) =>
-              m.name.toLowerCase().contains(parsedItem.itemName.toLowerCase()) ||
-              parsedItem.itemName.toLowerCase().contains(m.name.toLowerCase()))
+          .where(
+            (m) =>
+                m.name.toLowerCase().contains(
+                  parsedItem.itemName.toLowerCase(),
+                ) ||
+                parsedItem.itemName.toLowerCase().contains(
+                  m.name.toLowerCase(),
+                ),
+          )
           .firstOrNull;
 
       if (match != null) {
-        matchedItems.add(OrderItem(
-          menuItemId: match.id,
-          name: match.name,
-          quantity: parsedItem.quantity,
-          price: match.price,
-          specialInstructions: parsedItem.specialInstructions,
-        ));
+        matchedItems.add(
+          OrderItem(
+            menuItemId: match.id,
+            name: match.name,
+            quantity: parsedItem.quantity,
+            price: match.price,
+            specialInstructions: parsedItem.specialInstructions,
+          ),
+        );
         total += (match.price * parsedItem.quantity);
       } else {
-        matchedItems.add(OrderItem(
-          menuItemId: 'unknown',
-          name: parsedItem.itemName,
-          quantity: parsedItem.quantity,
-          price: 0,
-          specialInstructions: parsedItem.specialInstructions,
-        ));
+        matchedItems.add(
+          OrderItem(
+            menuItemId: 'unknown',
+            name: parsedItem.itemName,
+            quantity: parsedItem.quantity,
+            price: 0,
+            specialInstructions: parsedItem.specialInstructions,
+          ),
+        );
       }
     }
 
@@ -215,7 +247,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () => setState(() => _parsedOrder = null),
-            )
+            ),
         ],
       ),
       body: SingleChildScrollView(
@@ -254,7 +286,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
             color: AppColors.crimson.withOpacity(0.08),
             blurRadius: 20,
             offset: const Offset(0, 4),
-          )
+          ),
         ],
       ),
       child: Stack(
@@ -267,7 +299,8 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
                 return Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(15, (i) {
-                    final height = 20 + (_waveController.value * (i % 2 == 0 ? 60 : 40));
+                    final height =
+                        20 + (_waveController.value * (i % 2 == 0 ? 60 : 40));
                     return Container(
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       width: 4,
@@ -283,15 +316,18 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
             )
           else
             const Icon(Icons.mic_none, size: 64, color: AppColors.crimson),
-          
+
           if (_isListening)
-             Positioned(
-               bottom: 20,
-               child: Text(
-                 'Speak now...',
-                 style: AppTextStyles.bodySmall.copyWith(color: AppColors.crimson, fontWeight: FontWeight.w600),
-               ),
-             ),
+            Positioned(
+              bottom: 20,
+              child: Text(
+                'Speak now...',
+                style: AppTextStyles.bodySmall.copyWith(
+                  color: AppColors.crimson,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -317,7 +353,11 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
                   color: AppColors.blush,
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.translate, size: 16, color: AppColors.crimson),
+                child: const Icon(
+                  Icons.translate,
+                  size: 16,
+                  color: AppColors.crimson,
+                ),
               ),
               const SizedBox(width: 10),
               Text('Live Transcript', style: AppTextStyles.labelBold),
@@ -327,7 +367,9 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
           Text(
             _text,
             style: AppTextStyles.bodyLarge.copyWith(
-              color: _text.contains('...') ? AppColors.textMuted : AppColors.textPrimary,
+              color: _text.contains('...')
+                  ? AppColors.textMuted
+                  : AppColors.textPrimary,
               height: 1.6,
               fontSize: 15,
             ),
@@ -347,7 +389,10 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Try saying:', style: AppTextStyles.labelBold.copyWith(color: AppColors.crimson)),
+          Text(
+            'Try saying:',
+            style: AppTextStyles.labelBold.copyWith(color: AppColors.crimson),
+          ),
           const SizedBox(height: 12),
           _instructionItem('Order 2 beef burgers and a coke from Burger Hub'),
           _instructionItem('Get me a large pizza from Pizza Hut, no onions'),
@@ -381,9 +426,15 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
             strokeWidth: 3,
           ),
           const SizedBox(height: 20),
-          Text('AI is processing your order...', style: AppTextStyles.headingSmall),
+          Text(
+            'AI is processing your order...',
+            style: AppTextStyles.headingSmall,
+          ),
           const SizedBox(height: 8),
-          Text('Extracting items and preferences', style: AppTextStyles.bodySmall),
+          Text(
+            'Extracting items and preferences',
+            style: AppTextStyles.bodySmall,
+          ),
         ],
       ),
     );
@@ -402,7 +453,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
                 color: Colors.black.withOpacity(0.04),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
-              )
+              ),
             ],
           ),
           child: Column(
@@ -413,14 +464,21 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
                 children: [
                   Text('Order Summary', style: AppTextStyles.headingMedium),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.green.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: const Text(
                       'AI Verified',
-                      style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold),
+                      style: TextStyle(
+                        color: Colors.green,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ),
                 ],
@@ -431,7 +489,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
               Text('Items', style: AppTextStyles.labelBold),
               const SizedBox(height: 12),
               ..._matchedOrderItems.map((item) => _buildReviewItem(item)),
-              
+
               if (_totalAmount > 0) ...[
                 const Divider(height: 32),
                 Row(
@@ -445,13 +503,26 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
                   ],
                 ),
               ],
-              
+
               const SizedBox(height: 24),
-              _buildEditableField('Delivery Time', _timeController, Icons.schedule),
+              _buildEditableField(
+                'Delivery Time',
+                _timeController,
+                Icons.schedule,
+              ),
               const SizedBox(height: 16),
-              _buildEditableField('Special Instructions', _instructionsController, Icons.edit_note),
+              _buildEditableField(
+                'Special Instructions',
+                _instructionsController,
+                Icons.edit_note,
+              ),
               const SizedBox(height: 16),
-              _buildEditableField('Allergies', _allergiesController, Icons.warning_amber, color: Colors.red),
+              _buildEditableField(
+                'Allergies',
+                _allergiesController,
+                Icons.warning_amber,
+                color: Colors.red,
+              ),
             ],
           ),
         ),
@@ -463,19 +534,28 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
             onPressed: _placeOrder,
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.crimson,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               elevation: 4,
             ),
             child: const Text(
               'Confirm and Place Order',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
         ),
         const SizedBox(height: 12),
         TextButton(
           onPressed: () => setState(() => _parsedOrder = null),
-          child: Text('Cancel & Clear', style: TextStyle(color: AppColors.textMuted)),
+          child: Text(
+            'Cancel & Clear',
+            style: TextStyle(color: AppColors.textMuted),
+          ),
         ),
         const SizedBox(height: 40),
       ],
@@ -484,7 +564,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
 
   Widget _buildReviewItem(OrderItem item) {
     final bool isFound = item.price > 0;
-    
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -493,7 +573,9 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: isFound ? Colors.green.withOpacity(0.1) : Colors.orange.withOpacity(0.1),
+              color: isFound
+                  ? Colors.green.withOpacity(0.1)
+                  : Colors.orange.withOpacity(0.1),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -517,31 +599,51 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
                 if (item.specialInstructions != null)
                   Text(
                     'Note: ${item.specialInstructions}',
-                    style: AppTextStyles.bodySmall.copyWith(fontStyle: FontStyle.italic),
+                    style: AppTextStyles.bodySmall.copyWith(
+                      fontStyle: FontStyle.italic,
+                    ),
                   ),
               ],
             ),
           ),
           if (isFound)
-            Text('Rs. ${(item.price * item.quantity).toStringAsFixed(0)}', style: AppTextStyles.labelBold)
+            Text(
+              'Rs. ${(item.price * item.quantity).toStringAsFixed(0)}',
+              style: AppTextStyles.labelBold,
+            )
           else
-            Text('N/A', style: AppTextStyles.bodySmall.copyWith(color: Colors.orange)),
+            Text(
+              'N/A',
+              style: AppTextStyles.bodySmall.copyWith(color: Colors.orange),
+            ),
         ],
       ),
     );
   }
 
-  Widget _buildEditableField(String label, TextEditingController controller, IconData icon, {Color? color}) {
+  Widget _buildEditableField(
+    String label,
+    TextEditingController controller,
+    IconData icon, {
+    Color? color,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          label,
+          style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
         TextField(
           controller: controller,
           style: TextStyle(color: color, fontSize: 14),
           decoration: InputDecoration(
-            prefixIcon: Icon(icon, size: 18, color: AppColors.crimson.withOpacity(0.6)),
+            prefixIcon: Icon(
+              icon,
+              size: 18,
+              color: AppColors.crimson.withOpacity(0.6),
+            ),
             hintText: 'Add ${label.toLowerCase()}',
             isDense: true,
             fillColor: AppColors.offWhite,
@@ -553,11 +655,14 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
 
   Widget _buildRestaurantPicker() {
     final restaurants = ref.read(restaurantsStreamProvider).value ?? [];
-    
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Restaurant', style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold)),
+        Text(
+          'Restaurant',
+          style: AppTextStyles.bodySmall.copyWith(fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 8),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -569,9 +674,10 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               isExpanded: true,
-              value: restaurants.any((r) => r.name == _restaurantController.text) 
-                ? _restaurantController.text 
-                : null,
+              value:
+                  restaurants.any((r) => r.name == _restaurantController.text)
+                  ? _restaurantController.text
+                  : null,
               hint: const Text('Select Restaurant'),
               items: restaurants.map((r) {
                 return DropdownMenuItem(
@@ -622,7 +728,7 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
 
       final restaurants = ref.read(restaurantsStreamProvider).value ?? [];
       final restaurantName = _restaurantController.text;
-      
+
       final matchedRestaurant = restaurants.firstWhere(
         (r) => r.name.toLowerCase() == restaurantName.toLowerCase(),
         orElse: () => throw 'Please select a valid restaurant',
@@ -634,19 +740,23 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
         restaurantId: matchedRestaurant.id,
         items: _matchedOrderItems,
         totalAmount: _totalAmount + (matchedRestaurant.deliveryFee),
-        deliveryLocation: user.addresses.isNotEmpty 
-          ? user.addresses.first
-          : DeliveryLocation(address: 'Selected Location', latitude: 0, longitude: 0),
+        deliveryLocation: user.addresses.isNotEmpty
+            ? (user.addresses.firstWhere((a) => a.isDefault, orElse: () => user.addresses.first)).toDeliveryLocation()
+            : throw 'Please add a delivery address in your profile first',
         status: OrderStatus.pending,
         isScheduled: _timeController.text.isNotEmpty,
-        scheduledAt: _timeController.text.isNotEmpty ? DateTime.now().add(const Duration(hours: 1)) : null,
+        scheduledAt: _timeController.text.isNotEmpty
+            ? DateTime.now().add(const Duration(hours: 1))
+            : null,
         specialInstructions: _instructionsController.text,
         allergies: _allergiesController.text,
         createdAt: DateTime.now(),
+        paymentMethod: 'COD',
+        paymentStatus: 'pending',
       );
 
       await ref.read(orderServiceProvider).placeOrder(order);
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -668,4 +778,3 @@ class _VoiceOrderingScreenState extends ConsumerState<VoiceOrderingScreen> with 
     }
   }
 }
-

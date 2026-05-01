@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -24,6 +25,7 @@ class RiderHomeScreen extends ConsumerStatefulWidget {
 class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   StreamSubscription<Position>? _locationSubscription;
+  Timer? _webLocationTimer;
 
   @override
   void initState() {
@@ -35,24 +37,41 @@ class _RiderHomeScreenState extends ConsumerState<RiderHomeScreen> with SingleTi
   void dispose() {
     _tabController.dispose();
     _locationSubscription?.cancel();
+    _webLocationTimer?.cancel();
     super.dispose();
   }
 
   void _startLocationUpdates(String userId) {
     _locationSubscription?.cancel();
-    _locationSubscription = Geolocator.getPositionStream(
-      locationSettings: const LocationSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 50, // Update every 50 meters
-      ),
-    ).listen((Position position) {
-      ref.read(riderServiceProvider).updateCurrentLocation(userId, position);
-    });
+    _webLocationTimer?.cancel();
+    if (kIsWeb) {
+      _webLocationTimer = Timer.periodic(const Duration(seconds: 30), (timer) async {
+        try {
+          final position = await Geolocator.getCurrentPosition(
+            locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
+          );
+          ref.read(riderServiceProvider).updateCurrentLocation(userId, position);
+        } catch (e) {
+          debugPrint('Web location error: $e');
+        }
+      });
+    } else {
+      _locationSubscription = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          distanceFilter: 50, // Update every 50 meters
+        ),
+      ).listen((Position position) {
+        ref.read(riderServiceProvider).updateCurrentLocation(userId, position);
+      });
+    }
   }
 
   void _stopLocationUpdates() {
     _locationSubscription?.cancel();
     _locationSubscription = null;
+    _webLocationTimer?.cancel();
+    _webLocationTimer = null;
   }
 
   @override
@@ -211,7 +230,7 @@ class _OrderCard extends ConsumerWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Order #${order.id.substring(0, 5)}', 
+                Text('Order #${order.id.length >= 5 ? order.id.substring(0, 5).toUpperCase() : order.id.toUpperCase()}', 
                   style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 18)),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

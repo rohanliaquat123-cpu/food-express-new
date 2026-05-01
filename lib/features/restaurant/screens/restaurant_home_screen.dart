@@ -90,7 +90,11 @@ class RestaurantHomeScreen extends ConsumerWidget {
                                   ),
                                   rating: 5.0,
                                   isOpen: true,
-                                  categories: const ['Main', 'Burgers', 'Drinks'],
+                                  categories: const [
+                                    'Main',
+                                    'Burgers',
+                                    'Drinks',
+                                  ],
                                 ),
                               );
                         }

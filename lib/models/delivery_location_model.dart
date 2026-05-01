@@ -11,8 +11,8 @@ class DeliveryLocation {
 
   factory DeliveryLocation.fromMap(Map<String, dynamic> map) {
     return DeliveryLocation(
-      latitude: map['latitude']?.toDouble() ?? 0.0,
-      longitude: map['longitude']?.toDouble() ?? 0.0,
+      latitude: (map['latitude'] ?? 0.0).toDouble(),
+      longitude: (map['longitude'] ?? 0.0).toDouble(),
       address: map['address'],
     );
   }
@@ -23,5 +23,17 @@ class DeliveryLocation {
       'longitude': longitude,
       'address': address,
     };
+  }
+
+  DeliveryLocation copyWith({
+    double? latitude,
+    double? longitude,
+    String? address,
+  }) {
+    return DeliveryLocation(
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      address: address ?? this.address,
+    );
   }
 }
